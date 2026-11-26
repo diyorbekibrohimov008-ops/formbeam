@@ -3,22 +3,22 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/index.ts": {
+    "api/vercel.mjs": {
       "includeFiles": "netlify/database/migrations/**"
     }
   },
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "/api/index?__path=/api/$1"
+      "destination": "/api/vercel?__path=/api/$1"
     },
     {
       "source": "/f/(.*)",
-      "destination": "/api/index?__path=/f/$1"
+      "destination": "/api/vercel?__path=/f/$1"
     },
     {
       "source": "/d/(.*)",
-      "destination": "/api/index?__path=/d/$1"
+      "destination": "/api/vercel?__path=/d/$1"
     },
     {
       "source": "/((?!api/|f/|d/).*)",

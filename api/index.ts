@@ -48,7 +48,10 @@ async function dispatch(req: Request): Promise<Response> {
   const app = await getApp();
   const url = new URL(req.url);
   const rewrittenPath = url.searchParams.get("__path");
-  if (rewrittenPath && (url.pathname === "/api/index" || url.pathname === "/api")) {
+  if (
+    rewrittenPath &&
+    (url.pathname === "/api/index" || url.pathname === "/api/vercel" || url.pathname === "/api")
+  ) {
     url.pathname = rewrittenPath.startsWith("/") ? rewrittenPath : `/${rewrittenPath}`;
     url.searchParams.delete("__path");
     const forwarded = new Request(url.toString(), {
