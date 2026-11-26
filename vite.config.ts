@@ -4,5 +4,9 @@ import tailwindcss from "@tailwindcss/vite";
 import netlify from "@netlify/vite-plugin";
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), netlify()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    ...(process.env.VERCEL ? [] : [netlify()]),
+  ],
 });

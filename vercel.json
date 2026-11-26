@@ -1,0 +1,28 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/index.ts": {
+      "includeFiles": "netlify/database/migrations/**"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index?__path=/api/$1"
+    },
+    {
+      "source": "/f/(.*)",
+      "destination": "/api/index?__path=/f/$1"
+    },
+    {
+      "source": "/d/(.*)",
+      "destination": "/api/index?__path=/d/$1"
+    },
+    {
+      "source": "/((?!api/|f/|d/).*)",
+      "destination": "/index.html"
+    }
+  ]
+}
