@@ -203,7 +203,7 @@ describe("FormBeam end-to-end API", () => {
     expect(realSub?.notes).toBe("Edited directly inside Google Sheet");
   });
 
-  it("enforces monthly submission quota limit on free tier", async () => {
+  it("keeps submissions free and unlimited without quota paywalls", async () => {
     const db = createFormBeamDb(pool);
     const blobs = createMemoryBlobStorage();
     const app = createApp({
@@ -211,40 +211,37 @@ describe("FormBeam end-to-end API", () => {
       blobs,
       getEnv: () => undefined,
       sessionSecret: "test-session-secret-32-chars-minimum",
-      planLimitsOverride: { free: 2, pro: 10000, scale: 100000 },
     });
 
     const reg = await app.request("/api/auth/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        name: "Quota Test",
-        email: "quota@test.dev",
+        name: "Unlimited Test",
+        email: "unlimited@test.dev",
         password: "password1234",
       }),
     });
+    expect(reg.status).toBe(201);
+    const regBody = (await reg.json()) as { workspace: { plan: string; monthlyLimit: number | null } };
+    expect(regBody.workspace.plan).toBe("free");
+    expect(regBody.workspace.monthlyLimit).toBeNull();
+
     const cookie = reg.headers.get("set-cookie")?.split(";")[0] ?? "";
     const formRes = await app.request("/api/forms", {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: cookie },
-      body: JSON.stringify({ name: "Quota Form", slug: "quota-form" }),
+      body: JSON.stringify({ name: "Unlimited Form", slug: "unlimited-form" }),
     });
     expect(formRes.status).toBe(201);
 
-    for (let i = 0; i < 2; i++) {
-      const ok = await app.request("/f/quota-form", {
+    for (let i = 0; i < 4; i++) {
+      const ok = await app.request("/f/unlimited-form", {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
         body: new URLSearchParams({ email: `u${i}@test.dev` }).toString(),
       });
       expect(ok.status).toBe(201);
     }
-
-    const blocked = await app.request("/f/quota-form", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ email: "overflow@test.dev" }),
-    });
-    expect(blocked.status).toBe(429);
   });
 });

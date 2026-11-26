@@ -1,19 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  ArrowRight,
   CheckCircle2,
-  FileDown,
-  FileUp,
-  Mail,
-  RefreshCw,
+  FileText,
+  FolderUp,
+  Inbox,
+  Send,
   ShieldCheck,
-  Sparkles,
   Table2,
   Webhook,
+  X,
   Zap,
 } from "lucide-react";
 import { api } from "../lib/api";
-import { SnippetPanel } from "../components/SnippetPanel";
 import type { WorkspaceDto } from "../lib/types";
 
 interface LandingPageProps {
@@ -21,143 +19,123 @@ interface LandingPageProps {
   onEnterApp: (ws: WorkspaceDto) => void;
 }
 
-interface LiveTestResult {
-  ok: boolean;
-  status: number;
-  submissionId?: string;
-  spamFiltered?: boolean;
-  leadMagnetUrl?: string | null;
-  discountCode?: string | null;
-  webhookDeliveries?: Array<{ url: string; status: string; responseStatus: number | null; signature: string }>;
-  syncResults?: Array<{ provider: string; direction: string; summary: string }>;
-  error?: string;
-}
-
 export function LandingPage({ workspace, onEnterApp }: LandingPageProps) {
-  const [monthlyVolume, setMonthlyVolume] = useState(1500);
-  const [authMode, setAuthMode] = useState<"register" | "login" | null>(null);
+  const [authMode, setAuthMode] = useState<"closed" | "login" | "register">("closed");
   const [authName, setAuthName] = useState("");
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
-  const [loadingDemo, setLoadingDemo] = useState(false);
+  const [authLoading, setAuthLoading] = useState(false);
 
-  // Live endpoint tester state
-  const [testName, setTestName] = useState("Ada Lovelace");
-  const [testEmail, setTestEmail] = useState("ada@analytical.dev");
-  const [testNotes, setTestNotes] = useState("Migrating 4 Astro marketing forms off Formspree");
-  const [testFile, setTestFile] = useState<File | null>(null);
-  const [simulateSpam, setSimulateSpam] = useState(false);
-  const [submittingTest, setSubmittingTest] = useState(false);
-  const [testResult, setTestResult] = useState<LiveTestResult | null>(null);
+  // Interactive Live Form Tester state
+  const [testName, setTestName] = useState("Alex Rivera");
+  const [testEmail, setTestEmail] = useState("alex@staticstudio.dev");
+  const [testMessage, setTestMessage] = useState("Hi! Can we schedule a quick call next week?");
+  const [testSubmitting, setTestSubmitting] = useState(false);
+  const [testResult, setTestResult] = useState<{
+    ok: boolean;
+    submissionId?: string;
+    leadMagnetUrl?: string | null;
+    discountCode?: string | null;
+    error?: string;
+  } | null>(null);
 
   const origin = typeof window !== "undefined" ? window.location.origin : "https://formbeam.netlify.app";
-  const demoEndpoint = `${origin}/f/ebook-download`;
 
-  // Pricing calculation
-  const formbeamPrice =
-    monthlyVolume <= 1000 ? 0 : monthlyVolume <= 10000 ? 9 : 29;
-  const formspreePrice =
-    monthlyVolume <= 50
-      ? 0
-      : monthlyVolume <= 200
-        ? 15
-        : monthlyVolume <= 1000
-          ? 30
-          : monthlyVolume <= 5000
-            ? 50
-            : 90;
-  const zapierAddon = 20;
-  const formspreeWithAutomation = formspreePrice + zapierAddon;
-  const annualSavings = Math.max(0, (formspreeWithAutomation - formbeamPrice) * 12);
+  useEffect(() => {
+    if (authMode === "closed") return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAuthMode("closed");
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [authMode]);
 
   const handleLaunchDemo = async () => {
-    setLoadingDemo(true);
+    setAuthLoading(true);
+    setAuthError(null);
     try {
       const { workspace: ws } = await api.launchDemo();
       onEnterApp(ws);
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to launch demo");
+      setAuthError(err instanceof Error ? err.message : "Could not open demo workspace");
     } finally {
-      setLoadingDemo(false);
+      setAuthLoading(false);
     }
   };
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setAuthLoading(true);
     setAuthError(null);
     try {
-      const res =
-        authMode === "register"
-          ? await api.register({ name: authName, email: authEmail, password: authPassword })
-          : await api.login({ email: authEmail, password: authPassword });
-      setAuthMode(null);
-      onEnterApp(res.workspace);
+      if (authMode === "register") {
+        const { workspace: ws } = await api.register({
+          name: authName,
+          email: authEmail,
+          password: authPassword,
+        });
+        onEnterApp(ws);
+      } else {
+        const { workspace: ws } = await api.login({
+          email: authEmail,
+          password: authPassword,
+        });
+        onEnterApp(ws);
+      }
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : "Authentication failed");
+    } finally {
+      setAuthLoading(false);
     }
   };
 
-  const handleLiveSubmit = async (e: React.FormEvent) => {
+  const handleLiveTestSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmittingTest(true);
+    setTestSubmitting(true);
     setTestResult(null);
     try {
       const fd = new FormData();
       fd.append("name", testName);
       fd.append("email", testEmail);
-      fd.append("message", testNotes);
-      if (testFile) {
-        fd.append("attachment", testFile);
-      }
-      if (simulateSpam) {
-        fd.append("_gotcha", "https://spam-bot.invalid");
-      }
+      fd.append("message", testMessage);
       const res = await fetch("/f/ebook-download", {
         method: "POST",
         headers: { Accept: "application/json" },
         body: fd,
       });
-      const json = (await res.json()) as LiveTestResult;
-      setTestResult({ ...json, status: res.status });
+      const data = await res.json();
+      setTestResult(data);
     } catch (err) {
-      setTestResult({
-        ok: false,
-        status: 500,
-        error: err instanceof Error ? err.message : "Submission failed",
-      });
+      setTestResult({ ok: false, error: err instanceof Error ? err.message : "Could not reach test endpoint" });
     } finally {
-      setSubmittingTest(false);
+      setTestSubmitting(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
+    <div className="min-h-screen bg-[#f6f7f9] text-[#111827]">
+      {/* Clean top bar */}
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3 sm:gap-4 sm:px-6 sm:py-3.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-950 text-emerald-400">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#3730a3] text-white">
               <Zap className="h-4 w-4" />
-            </div>
-            <span className="text-lg font-bold tracking-tight">FormBeam</span>
-            <span className="hidden rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 sm:inline-block">
-              1,000 Free / mo
+            </span>
+            <span className="text-base font-bold tracking-tight text-slate-950">FormBeam</span>
+            <span className="hidden rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-800 sm:inline-flex">
+              Free forever
             </span>
           </div>
-          <nav className="hidden items-center gap-6 text-sm font-medium text-slate-600 md:flex">
-            <a href="#live-tester" className="hover:text-slate-950">Live Endpoint</a>
-            <a href="#calculator" className="hover:text-slate-950">Formspree Calculator</a>
-            <a href="#features" className="hover:text-slate-950">Why Switch</a>
-          </nav>
-          <div className="flex items-center gap-2.5">
+
+          <div className="flex items-center gap-2 sm:gap-3">
             {workspace ? (
               <button
                 type="button"
                 onClick={() => onEnterApp(workspace)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 transition"
+                className="whitespace-nowrap rounded-lg bg-[#3730a3] px-3.5 py-2 text-sm font-semibold text-white hover:bg-indigo-900 sm:px-4"
               >
-                Open Dashboard <ArrowRight className="h-4 w-4" />
+                Open my forms
               </button>
             ) : (
               <>
@@ -167,18 +145,22 @@ export function LandingPage({ workspace, onEnterApp }: LandingPageProps) {
                     setAuthError(null);
                     setAuthMode("login");
                   }}
-                  className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 transition"
+                  className="whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 sm:px-3.5"
                 >
-                  Sign In
+                  Sign in
                 </button>
                 <button
                   type="button"
                   onClick={handleLaunchDemo}
-                  disabled={loadingDemo}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-slate-950 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 disabled:opacity-60 transition"
+                  disabled={authLoading}
+                  className="whitespace-nowrap rounded-lg bg-[#3730a3] px-3.5 py-2 text-sm font-semibold text-white hover:bg-indigo-900 disabled:opacity-60 sm:px-4"
                 >
-                  {loadingDemo ? "Booting Demo…" : "Launch Live Demo"}
-                  <ArrowRight className="h-4 w-4 text-emerald-400" />
+                  {authLoading ? "Opening..." : (
+                    <>
+                      <span className="sm:hidden">Try demo</span>
+                      <span className="hidden sm:inline">Try demo workspace</span>
+                    </>
+                  )}
                 </button>
               </>
             )}
@@ -186,34 +168,33 @@ export function LandingPage({ workspace, onEnterApp }: LandingPageProps) {
         </div>
       </header>
 
-      {/* Hero + Live Interactive Tester */}
-      <section className="mx-auto max-w-6xl px-4 pt-12 pb-16 sm:px-6 lg:pt-16">
-        <div className="grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-start">
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 mb-5">
-              <Sparkles className="h-3.5 w-3.5" />
-              Built for Webflow, Hugo, Astro &amp; Next.js static sites
+      {/* Hero workbench */}
+      <section className="workbench-grid border-b border-slate-200">
+        <div className="mx-auto grid max-w-6xl items-start gap-10 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:py-16">
+          {/* Left: crystal-clear explanation & 3 steps */}
+          <div className="space-y-6 lg:col-span-7">
+            <div className="space-y-4">
+              <h1 className="text-3xl font-extrabold tracking-tight text-slate-950 sm:text-5xl sm:leading-[1.1]">
+                Make any HTML contact form work without writing backend code.
+              </h1>
+              <p className="max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg">
+                Create a free form address, paste it into your website&apos;s{" "}
+                <code className="rounded bg-white px-1.5 py-0.5 font-mono text-sm text-indigo-800 border border-slate-200">
+                  &lt;form action=&quot;...&quot;&gt;
+                </code>{" "}
+                tag, and read every message, uploaded file, and auto-reply in one calm inbox.
+              </p>
             </div>
-            <h1 className="text-4xl font-extrabold tracking-tight text-slate-950 sm:text-5xl leading-[1.08]">
-              Serverless backends for static forms—
-              <span className="text-emerald-600">20x the quota</span>, zero Zapier tax.
-            </h1>
-            <p className="mt-5 text-lg text-slate-600 leading-relaxed max-w-xl">
-              Stop paying Formspree $15/month for 200 submissions or $30–$90 just to unlock file
-              uploads and webhooks. FormBeam gives you <strong>1,000 free submissions/month</strong>,
-              built-in <strong>PDF lead-magnet delivery</strong>, and{" "}
-              <strong>native two-way Google Sheets &amp; Notion sync</strong> out of the box.
-            </p>
 
-            <div className="mt-7 flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={handleLaunchDemo}
-                disabled={loadingDemo}
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 transition"
+                disabled={authLoading}
+                className="inline-flex items-center gap-2 rounded-lg bg-[#3730a3] px-5 py-3 text-sm font-semibold text-white shadow-xs hover:bg-indigo-900 disabled:opacity-60"
               >
-                {loadingDemo ? "Loading Demo Workspace…" : "Open Preloaded Demo Dashboard"}
-                <ArrowRight className="h-4 w-4" />
+                <Inbox className="h-4 w-4" />
+                {authLoading ? "Opening workspace..." : "Open live demo workspace"}
               </button>
               <button
                 type="button"
@@ -221,404 +202,332 @@ export function LandingPage({ workspace, onEnterApp }: LandingPageProps) {
                   setAuthError(null);
                   setAuthMode("register");
                 }}
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 transition"
+                className="rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50"
               >
-                Create Free Account (1,000/mo)
+                Create free account
               </button>
             </div>
 
-            <div className="mt-8 grid grid-cols-3 gap-4 border-t border-slate-200 pt-6">
-              <div>
-                <div className="text-2xl font-bold text-slate-950">1,000</div>
-                <div className="text-xs text-slate-500">Free submissions/mo (vs 50)</div>
+            {authError && authMode === "closed" && (
+              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
+                {authError}
               </div>
-              <div>
-                <div className="text-2xl font-bold text-slate-950">$9<span className="text-sm font-medium text-slate-500">/mo</span></div>
-                <div className="text-xs text-slate-500">10,000 submissions ($0.0009/sub)</div>
+            )}
+
+            {/* 3-step plain-English flow */}
+            <div className="grid gap-3 pt-2 sm:grid-cols-3">
+              <div className="rounded-xl border border-slate-200 bg-white p-4">
+                <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-indigo-50 font-mono text-xs font-bold text-indigo-800">
+                  1
+                </span>
+                <h2 className="mt-2.5 text-sm font-bold text-slate-950">Create a form URL</h2>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  Name your form and get a private URL like <code className="font-mono text-slate-800">/f/contact</code>.
+                </p>
               </div>
-              <div>
-                <div className="text-2xl font-bold text-slate-950">$0</div>
-                <div className="text-xs text-slate-500">File uploads, webhooks &amp; sync</div>
+              <div className="rounded-xl border border-slate-200 bg-white p-4">
+                <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-indigo-50 font-mono text-xs font-bold text-indigo-800">
+                  2
+                </span>
+                <h2 className="mt-2.5 text-sm font-bold text-slate-950">Paste into your site</h2>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  Works on plain HTML, Webflow, Astro, Hugo, and Next.js with zero server setup.
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-white p-4">
+                <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-indigo-50 font-mono text-xs font-bold text-indigo-800">
+                  3
+                </span>
+                <h2 className="mt-2.5 text-sm font-bold text-slate-950">Read messages here</h2>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  View replies, download files, auto-send PDFs, or sync to Google Sheets and Notion.
+                </p>
               </div>
             </div>
           </div>
 
-          {/* Interactive Live Endpoint Tester */}
-          <div
-            id="live-tester"
-            className="rounded-2xl border border-slate-200 bg-white p-6 shadow-lg shadow-slate-200/60"
-          >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
-              <div>
-                <div className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
-                  Live Production Sandbox
-                </div>
-                <h2 className="text-base font-bold text-slate-950">
-                  Test a real POST with File + Lead Magnet + Sync
-                </h2>
-              </div>
-              <span className="rounded-md bg-slate-900 px-2 py-1 font-mono text-[11px] text-emerald-400">
-                POST /f/ebook-download
-              </span>
+          {/* Right: Interactive try-it-right-now workbench */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 lg:col-span-5">
+            <div className="border-b border-slate-100 pb-3.5">
+              <h2 className="text-base font-bold text-slate-950">Try a live test submission</h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Sends a real POST request to{" "}
+                <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-800">
+                  {origin}/f/ebook-download
+                </code>
+              </p>
             </div>
 
-            <form onSubmit={handleLiveSubmit} className="space-y-3.5">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Name</label>
-                  <input
-                    type="text"
-                    required
-                    value={testName}
-                    onChange={(e) => setTestName(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Email</label>
-                  <input
-                    type="email"
-                    required
-                    value={testEmail}
-                    onChange={(e) => setTestEmail(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200"
-                  />
-                </div>
-              </div>
+            <form onSubmit={handleLiveTestSubmit} className="mt-4 space-y-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Project Notes</label>
+                <label className="mb-1 block text-xs font-medium text-slate-700" htmlFor="test-name">
+                  Your name
+                </label>
                 <input
+                  id="test-name"
                   type="text"
-                  value={testNotes}
-                  onChange={(e) => setTestNotes(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                  required
+                  value={testName}
+                  onChange={(e) => setTestName(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
                 />
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3.5 py-2.5">
-                <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
-                  <FileUp className="h-4 w-4 text-emerald-600" />
-                  <span>{testFile ? testFile.name : "Attach a file (Free on all tiers)"}</span>
-                  <input
-                    type="file"
-                    className="hidden"
-                    onChange={(e) => setTestFile(e.target.files?.[0] ?? null)}
-                  />
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700" htmlFor="test-email">
+                  Email address
                 </label>
-                <label className="flex items-center gap-1.5 text-xs text-slate-600">
-                  <input
-                    type="checkbox"
-                    checked={simulateSpam}
-                    onChange={(e) => setSimulateSpam(e.target.checked)}
-                    className="rounded border-slate-300 text-emerald-600"
-                  />
-                  Test honeypot bot filter
-                </label>
+                <input
+                  id="test-email"
+                  type="email"
+                  required
+                  value={testEmail}
+                  onChange={(e) => setTestEmail(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                />
               </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700" htmlFor="test-msg">
+                  Message
+                </label>
+                <textarea
+                  id="test-msg"
+                  rows={2}
+                  value={testMessage}
+                  onChange={(e) => setTestMessage(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                />
+              </div>
+
               <button
                 type="submit"
-                disabled={submittingTest}
-                className="w-full rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60 transition"
+                disabled={testSubmitting}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#3730a3] px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-900 disabled:opacity-60"
               >
-                {submittingTest
-                  ? "Submitting to FormBeam Backend..."
-                  : "Send Live POST Request"}
+                <Send className="h-4 w-4" />
+                {testSubmitting ? "Sending..." : "Send test message"}
               </button>
             </form>
 
             {testResult && (
-              <div className="mt-4 rounded-xl border border-slate-200 bg-slate-950 p-4 text-xs text-slate-100 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono font-semibold text-emerald-400">
-                    HTTP {testResult.status} {testResult.ok ? "OK" : "ERROR"}
-                  </span>
-                  {testResult.spamFiltered ? (
-                    <span className="rounded bg-amber-500/20 px-2 py-0.5 text-amber-300 font-medium">
-                      Honeypot Spam Shielded (0 quota used)
-                    </span>
-                  ) : (
-                    <span className="font-mono text-slate-400">{testResult.submissionId}</span>
-                  )}
-                </div>
-                {testResult.error && <p className="text-rose-400">{testResult.error}</p>}
-                {testResult.leadMagnetUrl && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-emerald-950/70 border border-emerald-700/50 px-3 py-2">
-                    <div>
-                      <div className="font-semibold text-emerald-300">
-                        Lead Magnet Auto-Delivered
-                      </div>
-                      <div className="text-slate-300">
-                        Discount Code: <code className="text-amber-300">{testResult.discountCode}</code>
-                      </div>
+              <div
+                className={`mt-4 rounded-xl border p-3.5 text-xs ${
+                  testResult.ok
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-950"
+                    : "border-rose-200 bg-rose-50 text-rose-900"
+                }`}
+              >
+                {testResult.ok ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-1.5 font-semibold text-emerald-900">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                      Saved cleanly to FormBeam
                     </div>
-                    <a
-                      href={testResult.leadMagnetUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-md bg-emerald-500 px-2.5 py-1.5 font-semibold text-slate-950 hover:bg-emerald-400"
-                    >
-                      <FileDown className="h-3.5 w-3.5" /> Download PDF
-                    </a>
+                    <p className="text-emerald-800">
+                      This demo form also auto-generated a PDF guide for the sender.
+                    </p>
+                    {testResult.leadMagnetUrl && (
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <a
+                          href={testResult.leadMagnetUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
+                        >
+                          <FileText className="h-3.5 w-3.5" />
+                          Download generated PDF
+                        </a>
+                        {testResult.discountCode && (
+                          <span className="rounded bg-white px-2 py-1 font-mono text-[11px] font-semibold text-emerald-900 border border-emerald-200">
+                            Code: {testResult.discountCode}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
+                ) : (
+                  <div>Error: {testResult.error}</div>
                 )}
-                {testResult.webhookDeliveries && testResult.webhookDeliveries.length > 0 && (
-                  <div className="text-slate-300 font-mono text-[11px]">
-                    Webhook: {testResult.webhookDeliveries[0].status.toUpperCase()} ({testResult.webhookDeliveries[0].responseStatus}) · {testResult.webhookDeliveries[0].signature.slice(0, 24)}...
-                  </div>
-                )}
-                {testResult.syncResults && testResult.syncResults.length > 0 && (
-                  <div className="text-slate-300 text-[11px]">
-                    Two-Way Sync: {testResult.syncResults.map((s) => `${s.provider} (${s.summary})`).join(" · ")}
-                  </div>
-                )}
-                <button
-                  type="button"
-                  onClick={handleLaunchDemo}
-                  className="text-emerald-400 hover:underline font-medium pt-1 inline-flex items-center gap-1"
-                >
-                  Inspect full payload, outbox email &amp; two-way sync in Dashboard <ArrowRight className="h-3 w-3" />
-                </button>
               </div>
             )}
           </div>
         </div>
       </section>
 
-      {/* Formspree & Basin Savings Calculator */}
-      <section id="calculator" className="border-y border-slate-200 bg-white py-16">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="max-w-2xl">
-            <h2 className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
-              Compare your monthly static-form bill
+      {/* Everything included free */}
+      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight text-slate-950">
+              Everything included — $0/month forever
             </h2>
-            <p className="mt-2 text-slate-600">
-              Incumbents throttle free plans to 50 submissions and charge $30–$90/mo for uploads
-              and webhooks—before adding Zapier to sync Google Sheets or send lead magnets.
+            <p className="mt-1 text-sm text-slate-600">
+              No monthly submission caps, no paywalled file uploads, and no credit card needed.
             </p>
           </div>
-
-          <div className="mt-8 rounded-2xl border border-slate-200 bg-slate-50 p-6 sm:p-8">
-            <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-              <div>
-                <div className="text-sm font-medium text-slate-600">Monthly form submissions</div>
-                <div className="text-3xl font-extrabold text-slate-950">
-                  {monthlyVolume.toLocaleString()} <span className="text-base font-normal text-slate-500">submissions/mo</span>
-                </div>
-              </div>
-              <div className="rounded-xl bg-emerald-600 px-4 py-2.5 text-white">
-                <div className="text-xs uppercase tracking-wider text-emerald-100">Annual Savings</div>
-                <div className="text-2xl font-bold">${annualSavings}/yr saved</div>
-              </div>
-            </div>
-
-            <input
-              type="range"
-              min={50}
-              max={15000}
-              step={50}
-              value={monthlyVolume}
-              onChange={(e) => setMonthlyVolume(Number(e.target.value))}
-              className="w-full accent-emerald-600 cursor-pointer"
-            />
-            <div className="flex justify-between text-xs text-slate-500 mt-1 mb-8 font-mono">
-              <span>50</span>
-              <span>1,000 (Free)</span>
-              <span>5,000</span>
-              <span>10,000 ($9/mo)</span>
-              <span>15,000</span>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-3">
-              <div className="rounded-xl border-2 border-emerald-500 bg-white p-5 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-950">FormBeam</span>
-                  <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
-                    Recommended
-                  </span>
-                </div>
-                <div className="mt-3 text-3xl font-extrabold text-slate-950">
-                  ${formbeamPrice}<span className="text-sm font-normal text-slate-500">/mo</span>
-                </div>
-                <ul className="mt-4 space-y-2 text-xs text-slate-700">
-                  <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" /> 1,000 free / $9 for 10,000</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" /> File uploads &amp; webhooks included</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" /> Built-in PDF lead magnets</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" /> Native two-way Sheets &amp; Notion</li>
-                </ul>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-white p-5">
-                <div className="font-bold text-slate-900">Formspree + Zapier</div>
-                <div className="mt-3 text-3xl font-extrabold text-slate-900">
-                  ${formspreeWithAutomation}<span className="text-sm font-normal text-slate-500">/mo</span>
-                </div>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  ${formspreePrice}/mo Formspree + ~${zapierAddon}/mo Zapier for Sheets &amp; Mailchimp
-                </p>
-                <ul className="mt-4 space-y-2 text-xs text-slate-600">
-                  <li>• Only 50 free submissions/mo</li>
-                  <li>• $15/mo buys only 200 submissions ($0.075/ea)</li>
-                  <li>• Uploads &amp; webhooks locked at $30–$90/mo</li>
-                  <li>• No native PDF autoresponder or Notion sync</li>
-                </ul>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-white p-5">
-                <div className="font-bold text-slate-900">Basin + External Tools</div>
-                <div className="mt-3 text-3xl font-extrabold text-slate-900">
-                  $19–$49+<span className="text-sm font-normal text-slate-500">/mo</span>
-                </div>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Requires third-party ESP &amp; automation glue
-                </p>
-                <ul className="mt-4 space-y-2 text-xs text-slate-600">
-                  <li>• No native two-way Notion/Sheets sync</li>
-                  <li>• Lead magnet attachments need external ESP</li>
-                  <li>• Extra automation maintenance overhead</li>
-                </ul>
-              </div>
-            </div>
+          <div className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700">
+            Unlimited forms, messages, and automations
           </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            {
+              icon: FolderUp,
+              title: "File uploads built in",
+              desc: "Accept PDFs, images, and briefs up to 4 MB per file right inside standard HTML forms.",
+            },
+            {
+              icon: FileText,
+              title: "Auto-reply PDFs",
+              desc: "Automatically send a PDF guide or welcome code as soon as someone submits.",
+            },
+            {
+              icon: Table2,
+              title: "Sheets & Notion sync",
+              desc: "Keep form messages and CRM status notes synced two ways without paying for Zapier.",
+            },
+            {
+              icon: Webhook,
+              title: "Signed webhooks & spam shield",
+              desc: "Block spam bots with a hidden field and notify your own server with signed webhooks.",
+            },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <div key={item.title} className="rounded-xl border border-slate-200 bg-white p-5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-[#3730a3]">
+                  <Icon className="h-4.5 w-4.5" />
+                </div>
+                <h3 className="mt-3.5 text-sm font-bold text-slate-950">{item.title}</h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{item.desc}</p>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4 text-xs text-slate-600">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-indigo-700" />
+            <span>
+              Export all your messages to CSV or JSON anytime. Open source and free forever.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleLaunchDemo}
+            className="font-semibold text-[#3730a3] hover:underline"
+          >
+            Explore the demo workspace
+          </button>
         </div>
       </section>
 
-      {/* Core Differentiators */}
-      <section id="features" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6">
-            <div className="mb-3 inline-flex rounded-xl bg-emerald-50 p-2.5 text-emerald-700">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <h3 className="font-bold text-slate-950">20x Free Quota</h3>
-            <p className="mt-1.5 text-sm text-slate-600">
-              1,000 real submissions/month free. Pro is $9/month for 10,000—with honeypot spam
-              silently excluded from your quota.
-            </p>
-          </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-6">
-            <div className="mb-3 inline-flex rounded-xl bg-emerald-50 p-2.5 text-emerald-700">
-              <Webhook className="h-5 w-5" />
-            </div>
-            <h3 className="font-bold text-slate-950">Free Uploads &amp; Webhooks</h3>
-            <p className="mt-1.5 text-sm text-slate-600">
-              Accept `multipart/form-data` attachments and deliver HMAC-SHA256 signed JSON webhooks
-              with 1-click retries on every plan.
-            </p>
-          </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-6">
-            <div className="mb-3 inline-flex rounded-xl bg-emerald-50 p-2.5 text-emerald-700">
-              <Mail className="h-5 w-5" />
-            </div>
-            <h3 className="font-bold text-slate-950">Lead Magnet Delivery</h3>
-            <p className="mt-1.5 text-sm text-slate-600">
-              Upload a PDF whitepaper or generate one on the fly, attach a discount code, and
-              auto-deliver on submit without Mailchimp.
-            </p>
-          </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-6">
-            <div className="mb-3 inline-flex rounded-xl bg-emerald-50 p-2.5 text-emerald-700">
-              <div className="flex items-center gap-1">
-                <Table2 className="h-5 w-5" />
-                <RefreshCw className="h-3.5 w-3.5" />
-              </div>
-            </div>
-            <h3 className="font-bold text-slate-950">Two-Way Sheets &amp; Notion</h3>
-            <p className="mt-1.5 text-sm text-slate-600">
-              Push new leads directly to Google Sheets and Notion databases, and pull status/note
-              edits right back into FormBeam.
-            </p>
-          </div>
-        </div>
-
-        {/* Drop-in Snippet Preview */}
-        <div className="mt-12 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
-          <h3 className="text-xl font-bold text-slate-950 mb-1">
-            Swap one `action=` attribute in 10 seconds
-          </h3>
-          <p className="text-sm text-slate-600 mb-5">
-            Works with plain HTML, Next.js, Astro, Hugo, and Webflow without SDK lock-in.
-          </p>
-          <SnippetPanel endpointUrl={demoEndpoint} honeypotField="_gotcha" leadMagnetEnabled />
-        </div>
-      </section>
-
-      {/* Auth Modal */}
-      {authMode && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm overscroll-contain">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl overscroll-contain">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-slate-950">
-                {authMode === "register" ? "Create your free FormBeam workspace" : "Sign in to FormBeam"}
-              </h3>
+      {/* Sign in / Sign up Modal */}
+      {authMode !== "closed" && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setAuthMode("closed");
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="auth-modal-title"
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl"
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h2 id="auth-modal-title" className="text-lg font-bold text-slate-950">
+                {authMode === "register" ? "Create a free FormBeam account" : "Sign in to FormBeam"}
+              </h2>
               <button
                 type="button"
-                onClick={() => setAuthMode(null)}
+                onClick={() => setAuthMode("closed")}
                 aria-label="Close modal"
-                className="text-sm text-slate-500 hover:text-slate-700 rounded p-1"
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               >
-                ✕
+                <X className="h-4 w-4" />
               </button>
             </div>
+
             <form onSubmit={handleAuthSubmit} className="space-y-3.5">
               {authMode === "register" && (
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Workspace Name</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Workspace or site name
+                  </label>
                   <input
                     type="text"
                     required
                     value={authName}
                     onChange={(e) => setAuthName(e.target.value)}
-                    placeholder="Acme Static Sites"
+                    placeholder="My Portfolio Site"
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   />
                 </div>
               )}
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Email</label>
+                <label className="mb-1 block text-xs font-medium text-slate-700">Email</label>
                 <input
                   type="email"
                   required
                   value={authEmail}
                   onChange={(e) => setAuthEmail(e.target.value)}
-                  placeholder="you@domain.com"
+                  placeholder="you@yoursite.com"
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Password</label>
+                <label className="mb-1 block text-xs font-medium text-slate-700">Password</label>
                 <input
                   type="password"
                   required
                   minLength={6}
                   value={authPassword}
                   onChange={(e) => setAuthPassword(e.target.value)}
-                  placeholder="Minimum 6 characters"
+                  placeholder="At least 6 characters"
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
+
               {authError && (
-                <div className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{authError}</div>
+                <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                  {authError}
+                </div>
               )}
+
               <button
                 type="submit"
-                className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+                disabled={authLoading}
+                className="w-full rounded-lg bg-[#3730a3] py-2.5 text-sm font-semibold text-white hover:bg-indigo-900 disabled:opacity-60"
               >
-                {authMode === "register" ? "Create Free Workspace (1,000/mo)" : "Sign In"}
+                {authLoading
+                  ? "Working..."
+                  : authMode === "register"
+                    ? "Create free workspace"
+                    : "Sign in"}
               </button>
             </form>
-            <div className="mt-4 flex items-center justify-between text-xs text-slate-500">
+
+            <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
               <button
                 type="button"
-                onClick={() => setAuthMode(authMode === "register" ? "login" : "register")}
-                className="text-emerald-700 font-medium hover:underline"
+                onClick={() => {
+                  setAuthError(null);
+                  setAuthMode(authMode === "register" ? "login" : "register");
+                }}
+                className="font-semibold text-[#3730a3] hover:underline"
               >
-                {authMode === "register" ? "Already have an account? Sign in" : "Need an account? Sign up free"}
+                {authMode === "register" ? "Already have an account? Sign in" : "Need an account? Create one"}
               </button>
               <button
                 type="button"
                 onClick={handleLaunchDemo}
-                className="text-slate-700 font-medium hover:underline"
+                className="font-medium text-slate-600 hover:text-slate-900"
               >
-                Or launch demo →
+                Use demo instead
               </button>
             </div>
           </div>

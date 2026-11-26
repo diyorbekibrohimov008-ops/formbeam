@@ -1,6 +1,5 @@
 import type { FormBeamDb } from "../db";
 import type { BlobStorage } from "../storage";
-import { PLAN_LIMITS, type PlanTier } from "../types";
 import { deliverLeadMagnet } from "./lead-magnet";
 import { dispatchWebhooks } from "./webhooks";
 import { pushSubmissionToIntegrations } from "./sync";
@@ -120,7 +119,6 @@ export async function ingestFormSubmission(params: {
   baseUrl: string;
   fetcher?: typeof fetch;
   envResendApiKey?: string;
-  planLimitsOverride?: Record<PlanTier, number>;
 }) {
   const { db, blobs, slug, req, baseUrl } = params;
   const form = await db.getFormBySlug(slug);
@@ -163,18 +161,7 @@ export async function ingestFormSubmission(params: {
   const isSpam =
     typeof honeypotValue === "string" ? honeypotValue.trim().length > 0 : Boolean(honeypotValue);
 
-  const limits = params.planLimitsOverride ?? PLAN_LIMITS;
-  const monthlyLimit = limits[workspace.plan];
-
-  if (!isSpam) {
-    const used = await db.getMonthlySubmissionCount(workspace.id);
-    if (used >= monthlyLimit) {
-      throw new IngestionHttpError(
-        429,
-        `Monthly quota reached (${used}/${monthlyLimit} submissions on ${workspace.plan} plan). Upgrade to Pro ($9/mo for 10,000 submissions).`,
-      );
-    }
-  }
+  // FormBeam is 100% free forever with unlimited submissions — never quota-blocked.
 
   // Clean internal fields from stored payload while preserving visible fields
   const storedFields = { ...parsed.fields };

@@ -2,15 +2,14 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build and deploy **FormBeam**, a full-stack MVP serverless backend for static websites (Webflow, Hugo, Astro, Next.js) featuring 1,000 free monthly submissions ($9/mo Pro for 10,000), un-paywalled file uploads & HMAC-signed webhooks, built-in lead magnet PDF auto-delivery, and native two-way Google Sheets & Notion sync.
+**Goal:** Build and deploy **FormBeam**, a 100% free ($0/mo forever) serverless backend for static websites (Webflow, Hugo, Astro, Next.js) featuring unlimited monthly submissions, file uploads & HMAC-signed webhooks, built-in lead magnet PDF auto-delivery, and native two-way Google Sheets & Notion sync.
 
 **Architecture:** Vite + React + TypeScript SPA frontend (`src/`) paired with Netlify Functions (`netlify/functions/api.mts` using Hono + `netlify/functions/sync-cron.mts`), backed by Netlify Database (`@netlify/database`, managed Postgres with SQL migrations in `netlify/database/migrations/`) and Netlify Blobs (`@netlify/blobs`) for uploaded submission attachments and downloadable lead-magnet PDFs. Railway was checked first (`create-project`) and rejected because the account's trial had expired; Vercel requires user plugin sign-in; Netlify is authenticated on a fresh Free-tier team (`islom-abdurasulov`) and runs 24/7 online for free.
 
 **Tech Stack:** TypeScript, React 19, Vite, `@netlify/vite-plugin`, Tailwind CSS v4 (or Tailwind + clean custom CSS), Hono, Zod, `@netlify/functions`, `@netlify/database`, `@netlify/blobs`, Vitest + `@netlify/database-dev` (for local Postgres integration tests).
 
 ## Global Constraints
-- Free tier: 1,000 non-spam submissions/month; Pro tier: $9/month for 10,000 submissions/month; Scale tier: $29/month for 100,000 submissions/month.
-- File uploads and webhooks must NEVER be paywalled behind Pro/Scale tiers.
+- 100% Free forever ($0/month): unlimited non-spam submissions, file uploads, signed webhooks, lead magnets, and two-way sync included with zero paywalls.
 - Public form endpoint `POST /f/:slug` supports `multipart/form-data` (files), `application/x-www-form-urlencoded`, and `application/json`, with CORS enabled only on `/f/:slug` and `/d/:token`.
 - Secrets must never appear in `netlify.toml` or `VITE_*` client env vars; read server env vars via `Netlify.env.get()` with test fallback.
 - Instantiate `getDatabase()` once at module scope, never per request.
@@ -19,7 +18,7 @@
 ## Review Focus
 1. **Multipart File Upload & Binary Limits**: Enforcing max 4 MB per file / 5 files per submission and saving safely to Blob storage without corrupting binary bytes.
 2. **Honeypot Spam Filtering**: Silently accepting bot submissions (`_gotcha` non-empty) as spam without incrementing monthly quota, sending lead magnets, firing webhooks, or syncing to Sheets/Notion.
-3. **Monthly Quota Enforcement**: Counting only non-spam submissions in the current UTC month and returning `429` JSON (or friendly HTML) once limit is reached.
+3. **Unlimited Monthly Submissions**: Counting non-spam submissions in the current UTC month for workspace analytics with no monthly quota blocking ($0/mo forever).
 4. **Two-Way Sync Reconciliation**: Pulling remote edits from Notion/Google Sheets (or sandbox mirror) back into `submissions` when remote timestamp > local `updated_at`, pushing local edits out when local > remote, and logging audit events.
 5. **Lead Magnet Delivery & Safe Templating**: Escaping user-supplied fields (`{{name}}`) in HTML emails while still issuing valid signed PDF download URLs (`/d/:token`) and gracefully falling back to persistent Outbox when no external Resend API key is configured.
 

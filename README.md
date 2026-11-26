@@ -23,12 +23,12 @@ Static site creators using **Formspree** or **Basin** quickly hit painful walls:
 2. **Paywalled Webhooks & Storage:** File uploads and third-party webhooks require $30–$90/month tiers.
 3. **No Native Automation:** Sending lead magnet whitepapers or syncing with Google Sheets requires external Zapier or Mailchimp subscriptions.
 
-**FormBeam wins on developer ergonomics and pricing:**
-- 🎁 **1,000 free submissions/month** on the Free tier. Paid tiers start at **$9/month for 10,000 submissions** (10x cheaper).
-- 🔓 **Un-paywalled Webhooks & File Storage:** HMAC-SHA256 signed webhooks and multipart file uploads included on every tier.
-- 📄 **Built-in Lead Magnet Delivery:** Auto-generate whitepaper PDFs on-the-fly and dispatch personalized emails with download links and discount codes without Mailchimp.
-- 🔄 **Native Two-Way Spreadsheet Sync:** Push submissions directly to Google Sheets and Notion databases out of the box, with audit trails and conflict resolution.
-- 🛡️ **Honeypot Spam Filtering:** Block bot spam automatically without counting against your monthly quota.
+**FormBeam is 100% free forever ($0/month):**
+- 🎁 **Unlimited free submissions:** No monthly caps, no per-submission fees, and no paid tiers.
+- 🔓 **Free Webhooks & File Storage:** HMAC-SHA256 signed webhooks and multipart file uploads (up to 4 MB per file) included for everyone.
+- 📄 **Built-in Auto-Reply PDFs:** Auto-generate whitepaper PDFs on the fly and send personalized emails with download links and promo codes without Mailchimp.
+- 🔄 **Native Two-Way Spreadsheet Sync:** Push and pull submissions with Google Sheets and Notion databases out of the box, with audit trails and conflict resolution.
+- 🛡️ **Honeypot Spam Filtering:** Block bot spam automatically with a single hidden input field.
 
 ---
 

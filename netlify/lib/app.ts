@@ -17,8 +17,6 @@ import { deliverSingleWebhook } from "./services/webhooks";
 import { runTwoWaySyncForForm } from "./services/sync";
 import type { BlobStorage } from "./storage";
 import {
-  PLAN_LIMITS,
-  type PlanTier,
   type SubmissionStatus,
   type SyncMode,
   type SyncProvider,
@@ -31,7 +29,6 @@ export interface AppDeps {
   fetcher?: typeof fetch;
   getEnv: (key: string) => string | undefined;
   sessionSecret?: string;
-  planLimitsOverride?: Record<PlanTier, number>;
 }
 
 const SESSION_COOKIE = "fb_session";
@@ -62,7 +59,6 @@ const EPHEMERAL_FALLBACK_SECRET = randomToken(32);
 export function createApp(deps: AppDeps) {
   const { db, blobs } = deps;
   const app = new Hono();
-  const limits = deps.planLimitsOverride ?? PLAN_LIMITS;
 
   const getSessionSecret = () =>
     deps.sessionSecret ||
@@ -75,12 +71,12 @@ export function createApp(deps: AppDeps) {
       id: ws.id,
       name: ws.name,
       email: ws.email,
-      plan: ws.plan,
+      plan: "free" as const,
       fromEmail: ws.fromEmail,
       hasResendKey: Boolean(ws.resendApiKey),
       isDemo: ws.isDemo,
       monthlyUsed,
-      monthlyLimit: limits[ws.plan],
+      monthlyLimit: null,
     };
   }
 
@@ -190,13 +186,13 @@ export function createApp(deps: AppDeps) {
     if (!ws) return c.json({ error: "Unauthorized" }, 401);
     const schema = z.object({
       name: z.string().min(2).max(80).optional(),
-      plan: z.enum(["free", "pro", "scale"]).optional(),
+      plan: z.literal("free").optional(),
       resendApiKey: z.string().nullable().optional(),
       fromEmail: z.string().nullable().optional(),
     });
     const parsed = schema.safeParse(await c.req.json().catch(() => ({})));
     if (!parsed.success) return c.json({ error: "Invalid workspace patch" }, 400);
-    const updated = await db.updateWorkspace(ws.id, parsed.data);
+    const updated = await db.updateWorkspace(ws.id, { ...parsed.data, plan: "free" });
     return c.json({ workspace: await serializeWorkspace(updated) });
   });
 
@@ -675,7 +671,7 @@ export function createApp(deps: AppDeps) {
       blob.data.byteOffset,
       blob.data.byteOffset + blob.data.byteLength,
     ) as ArrayBuffer;
-    const fname = (delivery.attachmentFilename || form.leadMagnetFilename || "lead-magnet.pdf").replace(/"/g, "");
+    const fname = (delivery.attachmentFilename || form.leadMagnetFilename || "lead-magnet.pdf").replace(/["\r\n]/g, "");
     return new Response(bodyBuf, {
       status: 200,
       headers: {
@@ -744,7 +740,6 @@ export function createApp(deps: AppDeps) {
         baseUrl,
         fetcher: deps.fetcher,
         envResendApiKey: deps.getEnv("RESEND_API_KEY"),
-        planLimitsOverride: limits,
       });
 
       if (wantsJson) {
@@ -780,20 +775,20 @@ export function createApp(deps: AppDeps) {
 <title>Submission Received — FormBeam</title>
 <style>body{font-family:system-ui,sans-serif;background:#f8fafc;color:#0f172a;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px}
 .card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:32px;max-width:460px;width:100%;box-shadow:0 10px 25px rgba(15,23,42,.06)}
-.btn{display:inline-block;margin-top:16px;background:#059669;color:#fff;text-decoration:none;padding:10px 18px;border-radius:10px;font-weight:600;font-size:14px}
-.code{background:#ecfdf5;color:#065f46;padding:4px 8px;border-radius:6px;font-family:monospace;font-weight:700}</style>
+.btn{display:inline-block;margin-top:16px;background:#3730a3;color:#fff;text-decoration:none;padding:10px 18px;border-radius:10px;font-weight:600;font-size:14px}
+.code{background:#eef2ff;color:#312e81;padding:4px 8px;border-radius:6px;font-family:monospace;font-weight:700}</style>
 </head><body><div class="card">
-<h1 style="margin:0 0 8px;font-size:22px">Submission received</h1>
-<p style="margin:0;color:#475569;font-size:14px">Thanks! Your response was recorded cleanly by FormBeam.</p>
+<h1 style="margin:0 0 8px;font-size:22px">Message received</h1>
+<p style="margin:0;color:#475569;font-size:14px">Thanks! Your message was saved cleanly by FormBeam.</p>
 ${
   result.leadMagnetUrl
     ? `<div style="margin-top:20px;padding-top:16px;border-top:1px solid #e2e8f0">
-<p style="margin:0 0 8px;font-size:14px;font-weight:600">Your Lead Magnet is ready:</p>
-${result.discountCode ? `<p style="margin:0 0 8px;font-size:13px">Discount code: <span class="code">${escapeHtml(result.discountCode)}</span></p>` : ""}
+<p style="margin:0 0 8px;font-size:14px;font-weight:600">Your download is ready:</p>
+${result.discountCode ? `<p style="margin:0 0 8px;font-size:13px">Promo code: <span class="code">${escapeHtml(result.discountCode)}</span></p>` : ""}
 <a class="btn" href="${escapeHtml(result.leadMagnetUrl)}">Download PDF</a></div>`
     : ""
 }
-<p style="margin-top:20px"><a href="/" style="font-size:13px;color:#059669;text-decoration:none">← Back to FormBeam</a></p>
+<p style="margin-top:20px"><a href="/" style="font-size:13px;color:#3730a3;text-decoration:none">Back to FormBeam</a></p>
 </div></body></html>`;
       return new Response(html, {
         status: 200,

@@ -34,7 +34,7 @@ function mapWorkspace(row: Record<string, unknown>): Workspace {
     id: String(row.id),
     name: String(row.name),
     email: String(row.email),
-    plan: (row.plan as PlanTier) ?? "free",
+    plan: "free",
     resendApiKey: row.resend_api_key ? String(row.resend_api_key) : null,
     fromEmail: row.from_email ? String(row.from_email) : null,
     isDemo: Boolean(row.is_demo),

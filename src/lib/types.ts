@@ -1,18 +1,14 @@
-export type PlanTier = "free" | "pro" | "scale";
+export type PlanTier = "free";
 export type SubmissionStatus = "new" | "qualified" | "contacted" | "archived";
 export type SyncProvider = "google_sheets" | "notion";
 export type SyncMode = "sandbox" | "live_api";
 
-export const PLAN_LIMITS: Record<PlanTier, number> = {
-  free: 1000,
-  pro: 10000,
-  scale: 100000,
+export const PLAN_LIMITS: Record<PlanTier, number | null> = {
+  free: null,
 };
 
 export const PLAN_PRICES: Record<PlanTier, number> = {
   free: 0,
-  pro: 9,
-  scale: 29,
 };
 
 export interface WorkspaceDto {
@@ -24,7 +20,7 @@ export interface WorkspaceDto {
   hasResendKey: boolean;
   isDemo: boolean;
   monthlyUsed: number;
-  monthlyLimit: number;
+  monthlyLimit: number | null;
 }
 
 export interface FormDto {

@@ -1,13 +1,15 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 @layer base {
   body {
     font-family: var(--font-sans);
+    background-color: #f6f7f9;
+    color: #111827;
   }
 
   code,
@@ -20,14 +22,24 @@
   a:focus-visible,
   input:focus-visible,
   select:focus-visible,
-  textarea:focus-visible {
-    outline: 2px solid #059669;
+  textarea:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid #3730a3;
     outline-offset: 2px;
   }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Subtle drafting-grid header texture for developer utility workbench */
+.workbench-grid {
+  background-color: #f6f7f9;
+  background-image:
+    linear-gradient(to right, rgba(55, 48, 163, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(55, 48, 163, 0.045) 1px, transparent 1px);
+  background-size: 24px 24px;
 }
 
 @media (prefers-reduced-motion: reduce) {

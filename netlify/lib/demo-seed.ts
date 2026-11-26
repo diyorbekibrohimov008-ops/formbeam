@@ -47,10 +47,10 @@ export async function ensureDemoWorkspace(
     subtitle: "How to Ditch Formspree & Zapier on Webflow, Hugo, Astro & Next.js",
     discountCode: "BEAM20",
     lines: [
-      "1. Swap your HTML form action URL to FormBeam and get 1,000 free submissions/mo.",
-      "2. Accept file uploads and HMAC-signed webhooks without $30-$90/mo paywalls.",
-      "3. Auto-attach whitepapers, PDFs, and discount codes directly on form POST.",
-      "4. Keep Google Sheets and Notion databases synchronized bidirectionally.",
+      "1. Swap your HTML form action URL to FormBeam — 100% free forever with unlimited submissions.",
+      "2. Accept file uploads and signed webhooks with zero monthly fees or paywalls.",
+      "3. Auto-attach whitepapers, PDFs, and promo codes right when someone submits.",
+      "4. Keep Google Sheets and Notion databases synchronized both ways.",
     ],
   });
   await blobs.put(pdfBlobKey, pdfBytes, {
